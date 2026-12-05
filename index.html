@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Vind mij</title>
+<meta name="theme-color" content="#140b1c">
+<meta property="og:title" content="Vind mij">
+<meta property="og:description" content="Een klein spelletje, speciaal voor jou.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tender, playful, a little secretive — a love letter hidden in a game
+   IDEA: a lantern-lit night maze; she carries the light, he waits at the far end
+   PICTURE: the maze itself, pixel sprites, darkness that lifts as she explores
+   COLOUR and TYPE: deep plum night, candle-warm light, one rose accent; Pixelify Sans + Nunito
+   LAYOUT: slim top bar, maze fills the screen, d-pad under it on phones */
+:root{color-scheme:dark;--bg:#140b1c;--ink:#f6e9f0;--soft:#c9b3cf;--rose:#ff5c8a;--warm:#ffd48a;--paper:#fff6ea;--paperInk:#3a2333}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#2a1638 0%,var(--bg) 60%);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--warm);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.bar{display:flex;align-items:center;gap:12px;padding:10px max(4vw,14px);height:60px}
+.bar h1{margin:0;font:700 22px/1 "Pixelify Sans",monospace;color:var(--ink);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.count{display:flex;align-items:center;gap:6px;font:700 18px/1 "Pixelify Sans",monospace;color:var(--warm);white-space:nowrap}
+.count svg{width:20px;height:18px;fill:var(--rose)}
+.pill{background:#ffffff14;border:1px solid #ffffff26;color:var(--ink);border-radius:999px;padding:0 16px;height:44px;font-weight:800;font-size:15px}
+.pill:hover{background:#ffffff22}
+</style>
+<header class="bar">
+  <h1 id="title">Vind mij</h1>
+  <div class="count" aria-live="polite"><svg viewBox="0 0 7 6"><path d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z"/></svg><span id="cnt">0/0</span></div>
+  <button class="pill" id="bookBtn">Briefjes</button>
+</header>
+
+<style>
+.stage{display:grid;place-items:center;padding:4px 12px 12px}
+#cv{display:block;border-radius:10px;box-shadow:0 0 0 2px #ffffff10,0 30px 80px -20px #000c,0 0 120px -30px #ff5c8a55;image-rendering:pixelated}
+.toast{position:fixed;left:50%;top:76px;transform:translate(-50%,-10px);background:#1f1229ee;border:1px solid #ff5c8a66;color:var(--ink);padding:10px 18px;border-radius:12px;font-weight:700;opacity:0;transition:.3s;pointer-events:none;max-width:calc(100vw - 32px);text-align:center;z-index:5}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.pad{display:none;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,58px);gap:6px;justify-content:center;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.pad button{background:#ffffff12;border:1px solid #ffffff22;border-radius:14px;color:var(--ink);display:grid;place-items:center}
+.pad button:active,.pad button.on{background:#ff5c8a55}
+.pad svg{width:22px;height:22px;fill:currentColor}
+@media (pointer:coarse){.pad{display:grid}}
+</style>
+<main class="stage"><canvas id="cv" aria-label="Doolhof"></canvas></main>
+<div class="toast" id="toast"></div>
+<nav class="pad" id="pad" aria-label="Besturing">
+  <span></span><button data-d="up" aria-label="Omhoog"><svg viewBox="0 0 10 10"><path d="M5 1 9 7H1z"/></svg></button><span></span>
+  <button data-d="left" aria-label="Links"><svg viewBox="0 0 10 10"><path d="M1 5 7 1v8z"/></svg></button><span></span><button data-d="right" aria-label="Rechts"><svg viewBox="0 0 10 10"><path d="M9 5 3 9V1z"/></svg></button>
+  <span></span><button data-d="down" aria-label="Omlaag"><svg viewBox="0 0 10 10"><path d="M5 9 1 3h8z"/></svg></button><span></span>
+</nav>
+
+<style>
+.ov{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:#0b0610cc;backdrop-filter:blur(4px);z-index:10}
+.ov[hidden]{display:none}
+.card{width:min(440px,100%);background:var(--paper);color:var(--paperInk);border-radius:6px;padding:30px 28px 24px;box-shadow:0 30px 80px #000a;position:relative;animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.card::before{content:"";position:absolute;inset:8px;border:2px dashed #e8b9c8;border-radius:3px;pointer-events:none}
+@keyframes pop{from{transform:scale(.85) rotate(-2deg);opacity:0}}
+.card small{display:block;font:700 14px/1 "Pixelify Sans",monospace;color:#c4466f;margin-bottom:12px}
+.card h2{font:700 34px/1.05 "Pixelify Sans",monospace;margin:0 0 12px;color:#2a1626;text-wrap:balance}
+.card p{margin:0 0 20px;font-size:19px;line-height:1.5;font-weight:600}
+.card .note{font-size:21px}
+.go{background:var(--rose);color:#fff;border:0;border-radius:10px;height:48px;padding:0 24px;font-weight:800;font-size:16px;box-shadow:0 4px 0 #b8325d}
+.go:active{transform:translateY(2px);box-shadow:0 2px 0 #b8325d}
+.ghost{background:none;border:0;color:#8a5a73;font-weight:800;height:48px;padding:0 12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:relative}
+.keys{font-size:14px;color:#8a5a73;margin-top:14px}
+.list{max-height:55vh;overflow:auto;margin:0 0 18px;padding:0;list-style:none;position:relative}
+.list li{padding:10px 0;border-bottom:1px solid #f0d6df;font-weight:600}
+.list li b{font-family:"Pixelify Sans",monospace;color:#c4466f;margin-right:8px}
+.list li.no{color:#c7a9b6}
+.hearts{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9}
+.hearts i{position:absolute;bottom:-40px;width:22px;height:20px;background:var(--rose);clip-path:polygon(14% 0,43% 0,50% 14%,57% 0,86% 0,100% 20%,100% 50%,50% 100%,0 50%,0 20%);animation:fly linear forwards}
+@keyframes fly{to{transform:translateY(-115vh) rotate(25deg)}}
+</style>
+<div class="ov" id="intro">
+  <div class="card">
+    <small id="forWho">Voor jou</small>
+    <h2>Ergens in dit doolhof wacht ik op je</h2>
+    <p>Het is donker, maar jij brengt het licht mee. Onderweg liggen <span id="nNotes">10</span> briefjes verstopt. Vind ze allemaal, en dan mij.</p>
+    <div class="row"><button class="go" id="startBtn">Begin met zoeken</button></div>
+    <div class="keys" id="keysHint">Lopen met de pijltjestoetsen of WASD.</div>
+  </div>
+</div>
+<div class="ov" id="noteOv" hidden>
+  <div class="card">
+    <small id="noteNr">Briefje 1</small>
+    <p class="note" id="noteTxt"></p>
+    <div class="row"><button class="go" id="noteClose">Verder zoeken</button></div>
+  </div>
+</div>
+<div class="ov" id="bookOv" hidden>
+  <div class="card">
+    <small>Jouw gevonden briefjes</small>
+    <ul class="list" id="bookList"></ul>
+    <div class="row"><button class="go" id="bookClose">Sluiten</button></div>
+  </div>
+</div>
+<div class="ov" id="winOv" hidden>
+  <div class="card">
+    <small>Gevonden!</small>
+    <h2>Je hebt me gevonden</h2>
+    <p id="finalTxt"></p>
+    <div class="row"><button class="go" id="againBtn">Opnieuw spelen</button><button class="ghost" id="winBook">Alle briefjes</button></div>
+  </div>
+</div>
+<div class="hearts" id="hearts"></div>
+
+<script>
+{
+/* ============ PAS HIER AAN ============ */
+const CONFIG = {
+  herName: "",          // haar naam, bv. "Lotte" (leeg = "Voor jou")
+  myName: "Siebe",
+  // Briefjes verschijnen in deze volgorde, welk briefje ze ook als eerste vindt.
+  notes: [
+    "Omdat je lach het eerste is waar ik aan denk als ik wakker word.",
+    "Omdat je de mooiste meid bent, ook al heb je het zelf niet door.",
+    "Omdat een kleine wandeling met jou een klein avontuur wordt.",
+    "Omdat je me soms beter kent dan ik mezelf ken.",
+    "Omdat je naast me staat, ook als het even tegenzit.",
+    "Omdat knuffels met jou alles een beetje beter maken.",
+    "Omdat je brieven en lieve woorden mij het hardst raken.",
+    "Omdat je mooi bent, maar vooral omdat je zo'n mooi hart hebt.",
+    "Omdat je me uitdaagt om een betere versie van mezelf te zijn.",
+    "Omdat ik elke dag opnieuw voor jou zou kiezen."
+  ],
+  final: "Eigenlijk vond je me al lang geleden, en sindsdien wil ik nergens anders zijn. Ik hou van je."
+};
+/* ===================================== */
+
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const C = 9, R = 13, W = C*2+1, H = R*2+1, N = CONFIG.notes.length, STEP = 130;
+let grid, dist, goal, notes, found, seen, P, tile = 20, state = 'intro', clock = 0;
+
+$('title').textContent = 'Vind ' + CONFIG.myName;
+$('forWho').textContent = CONFIG.herName ? 'Voor ' + CONFIG.herName : 'Voor jou';
+$('nNotes').textContent = N;
+$('finalTxt').textContent = CONFIG.final;
+if (matchMedia('(pointer:coarse)').matches) $('keysHint').textContent = 'Lopen met de pijltjes onderaan.';
+
+function gen(){
+  grid = Array.from({length:H}, () => Array(W).fill(1));
+  const vis = Array.from({length:R}, () => Array(C).fill(false));
+  const st = [[0,0]]; vis[0][0] = true; grid[1][1] = 0;
+  while (st.length){
+    const [x,y] = st[st.length-1];
+    const nb = [[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy]) => [x+dx,y+dy,dx,dy])
+      .filter(([a,b]) => a>=0 && b>=0 && a<C && b<R && !vis[b][a]);
+    if (!nb.length){ st.pop(); continue; }
+    const [a,b,dx,dy] = nb[Math.random()*nb.length|0];
+    vis[b][a] = true; grid[2*y+1+dy][2*x+1+dx] = 0; grid[2*b+1][2*a+1] = 0; st.push([a,b]);
+  }
+  for (let i=0;i<9;i++){ // a few loops so it never feels unfair
+    const x = 1+(Math.random()*(W-2)|0), y = 1+(Math.random()*(H-2)|0);
+    if ((x%2) !== (y%2)) grid[y][x] = 0;
+  }
+  dist = Array.from({length:H}, () => Array(W).fill(-1));
+  const q = [[1,1]]; dist[1][1] = 0;
+  while (q.length){
+    const [x,y] = q.shift();
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const a=x+dx, b=y+dy;
+      if (!grid[b][a] && dist[b][a] < 0){ dist[b][a] = dist[y][x]+1; q.push([a,b]); }
+    }
+  }
+  const cells = [];
+  for (let y=1;y<H;y+=2) for (let x=1;x<W;x+=2) cells.push([x,y]);
+  cells.sort((a,b) => dist[b[1]][b[0]] - dist[a[1]][a[0]]);
+  goal = cells[0];
+  const open = (x,y) => [[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy]) => !grid[y+dy][x+dx]).length;
+  let pool = cells.slice(1).filter(([x,y]) => open(x,y) === 1 && !(x===1&&y===1));
+  if (pool.length < N) pool = pool.concat(cells.slice(1).filter(c => !pool.includes(c) && !(c[0]===1&&c[1]===1)));
+  pool.sort((a,b) => dist[a[1]][a[0]] - dist[b[1]][b[0]]);
+  notes = [];
+  for (let i=0;i<N;i++){ const c = pool[Math.floor((i+.5)*pool.length/N)]; notes.push({x:c[0], y:c[1], taken:false, ph:Math.random()*6}); }
+  found = 0; seen = new Set();
+  P = {x:1, y:1, fx:1, fy:1, t:1, face:1};
+  $('cnt').textContent = '0/' + N;
+}
+
+function resize(){
+  const pad = $('pad'), padH = getComputedStyle(pad).display === 'none' ? 0 : pad.offsetHeight;
+  const availH = innerHeight - 60 - padH - 20, availW = Math.min(innerWidth - 24, 1000);
+  tile = Math.max(8, Math.floor(Math.min(availW/W, availH/H)));
+  const dpr = devicePixelRatio || 1;
+  cv.width = W*tile*dpr; cv.height = H*tile*dpr;
+  cv.style.width = W*tile + 'px'; cv.style.height = H*tile + 'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.imageSmoothingEnabled = false;
+}
+
+/* pixel sprites */
+const HER = ["..hhhh..",".hhhhhh.","hsessesh","hpsssspH","h.dddd.h",".dddddd.","sdddddds",".dddddd.","dddddddd",".ff..ff."];
+const HIM = ["..hhhh..",".hhhhhh.",".hssssh.",".sesses.",".ssmmss.","..tttt..",".tttttt.","stttttts",".bbbbbb.",".bb..bb."];
+const ENV = ["wwwwwwww","wkwwwwkw","wwkwwkww","wwwkkwww","wwwrrwww","wwwwwwww"];
+const HEART = [".rr.rr.","rrrrrrr","rrrrrrr",".rrrrr.","..rrr..","...r..."];
+const PAL = {h:"#7a4a2a",H:"#7a4a2a",s:"#ffd7b8",e:"#2b1830",p:"#ff9fb4",d:"#ff5c8a",f:"#5a2440",
+             t:"#5aa0ff",b:"#2f3d6b",m:"#c46a6a",w:"#fff3e2",k:"#d8b9a0",r:"#ff3d73"};
+const HIMPAL = Object.assign({}, PAL, {h:"#2a1b16"});
+function spr(rows, pal, cx, cy, size, flip){
+  const h = rows.length, w = rows[0].length, px = size / 10;
+  const ox = cx - w*px/2, oy = cy - h*px/2;
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++){
+    const c = rows[y][flip ? w-1-x : x]; if (c === '.') continue;
+    ctx.fillStyle = pal[c]; ctx.fillRect(Math.round(ox+x*px), Math.round(oy+y*px), Math.ceil(px), Math.ceil(px));
+  }
+}
+
+function draw(){
+  const T = tile;
+  ctx.fillStyle = '#1e1229'; ctx.fillRect(0,0,W*T,H*T);
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++){
+    const X = x*T, Y = y*T;
+    if (grid[y][x]){
+      ctx.fillStyle = '#4a2d66'; ctx.fillRect(X,Y,T,T);
+      ctx.fillStyle = '#5e3a80'; ctx.fillRect(X,Y,T,Math.ceil(T*.18));
+      if (y<H-1 && !grid[y+1][x]){ ctx.fillStyle = '#2c1940'; ctx.fillRect(X,Y+T*.62,T,T*.38); }
+    } else if ((x*7+y*13)%5 === 0){
+      ctx.fillStyle = '#281935'; ctx.fillRect(X+T*.3,Y+T*.4,T*.15,T*.15);
+    }
+  }
+  const s = Math.sin;
+  for (const n of notes){ if (n.taken) continue;
+    const cx = (n.x+.5)*T, cy = (n.y+.5)*T + s(clock*3+n.ph)*T*.07;
+    const g = ctx.createRadialGradient(cx,cy,0,cx,cy,T*.8); g.addColorStop(0,'#ffd48a55'); g.addColorStop(1,'#ffd48a00');
+    ctx.fillStyle = g; ctx.fillRect(cx-T,cy-T,2*T,2*T);
+    spr(ENV, PAL, cx, cy, T*.95);
+  }
+  const gx = (goal[0]+.5)*T, gy = (goal[1]+.5)*T;
+  spr(HIM, HIMPAL, gx, gy+T*.05, T*.95);
+  spr(HEART, PAL, gx, gy - T*.62 + s(clock*4)*T*.06, T*(.75+.08*s(clock*6)));
+
+  const e = Math.min(1, P.t), rx = P.fx + (P.x-P.fx)*e, ry = P.fy + (P.y-P.fy)*e;
+  const bob = P.t < 1 ? Math.abs(s(P.t*Math.PI))*T*.08 : 0;
+  spr(HER, PAL, (rx+.5)*T, (ry+.5)*T - bob, T*.95, P.face < 0);
+
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++){
+    const d = Math.hypot(x-rx, y-ry), key = y*W+x;
+    if (d < 2.6) seen.add(key);
+    let a = Math.min(1, Math.max(0, (d-1.8)/1.6));
+    if (seen.has(key)) a = Math.min(a, .62);
+    if (a > 0){ ctx.fillStyle = `rgba(11,6,16,${a})`; ctx.fillRect(x*T,y*T,T,T); }
+  }
+  const lx = (rx+.5)*T, ly = (ry+.5)*T, lg = ctx.createRadialGradient(lx,ly,0,lx,ly,T*3.2);
+  lg.addColorStop(0,'rgba(255,200,140,.16)'); lg.addColorStop(1,'rgba(255,200,140,0)');
+  ctx.fillStyle = lg; ctx.fillRect(lx-T*4,ly-T*4,T*8,T*8);
+  ctx.globalAlpha = .35 + .25*s(clock*4);
+  spr(HEART, PAL, gx, gy - T*.62, T*.55);
+  ctx.globalAlpha = 1;
+  for (const n of notes){ if (n.taken) continue;
+    const tw = .5 + .5*s(clock*2.5 + n.ph);
+    ctx.fillStyle = `rgba(255,224,160,${.12 + .25*tw})`;
+    ctx.fillRect((n.x+.5)*T - T*.06, (n.y+.5)*T - T*.06, T*.12, T*.12);
+  }
+}
+
+/* input */
+const held = [];
+const KEYS = {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',z:'up',q:'left'};
+const DIR = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+function press(d){ if (!held.includes(d)) held.push(d); }
+function release(d){ const i = held.indexOf(d); if (i>=0) held.splice(i,1); }
+addEventListener('keydown', e => {
+  const k = KEYS[e.key] || KEYS[e.key.toLowerCase()];
+  if (state !== 'play'){
+    if (e.key === 'Enter' || e.key === ' '){ const b = document.querySelector('.ov:not([hidden]) .go'); if (b){ e.preventDefault(); b.click(); } }
+    return;
+  }
+  if (k){ e.preventDefault(); press(k); }
+});
+addEventListener('keyup', e => { const k = KEYS[e.key] || KEYS[e.key.toLowerCase()]; if (k) release(k); });
+addEventListener('blur', () => held.length = 0);
+for (const b of document.querySelectorAll('.pad button')){
+  const d = b.dataset.d;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('on'); press(d); });
+  for (const ev of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(ev, () => { b.classList.remove('on'); release(d); });
+}
+
+let toastT;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+
+function tryMove(){
+  if (P.t < 1 || !held.length) return;
+  const [dx,dy] = DIR[held[held.length-1]];
+  if (dx) P.face = dx;
+  const nx = P.x+dx, ny = P.y+dy;
+  if (grid[ny][nx]) return;
+  if (nx === goal[0] && ny === goal[1]){
+    if (found >= N) return win();
+    const left = N - found;
+    toast(left === 1 ? 'Bijna! Er ligt nog 1 briefje voor je. Ik wacht hier.' : `Bijna! Er liggen nog ${left} briefjes voor je. Ik wacht hier.`);
+    held.length = 0; return;
+  }
+  P.fx = P.x; P.fy = P.y; P.x = nx; P.y = ny; P.t = 0;
+}
+function arrive(){
+  const n = notes.find(n => !n.taken && n.x === P.x && n.y === P.y);
+  if (!n) return;
+  n.taken = true; found++;
+  $('cnt').textContent = found + '/' + N;
+  $('noteNr').textContent = `Briefje ${found} van ${N}`;
+  $('noteTxt').textContent = CONFIG.notes[found-1];
+  $('noteClose').textContent = found === N ? 'Kom me nu zoeken' : 'Verder zoeken';
+  open('noteOv');
+}
+function open(id){ state = 'modal'; held.length = 0; for (const b of document.querySelectorAll('.pad button')) b.classList.remove('on'); $(id).hidden = false; $(id).querySelector('.go').focus(); }
+function close(id){ $(id).hidden = true; state = 'play'; }
+
+function renderBook(){
+  $('bookList').innerHTML = CONFIG.notes.map((_, i) => `<li class="${i<found?'':'no'}"><b>${i+1}</b></li>`).join('');
+  [...$('bookList').children].forEach((li, i) => li.append(i < found ? CONFIG.notes[i] : 'Nog niet gevonden'));
+}
+function win(){
+  state = 'won'; $('winOv').hidden = false; $('againBtn').focus();
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const box = $('hearts');
+  for (let i=0;i<40;i++){
+    const h = document.createElement('i'), sc = .6 + Math.random()*1.2;
+    h.style.left = Math.random()*100 + 'vw';
+    h.style.transform = `scale(${sc})`;
+    h.style.animationDuration = (4 + Math.random()*4) + 's';
+    h.style.animationDelay = (Math.random()*3) + 's';
+    h.style.opacity = .5 + Math.random()*.5;
+    box.append(h);
+  }
+}
+
+$('startBtn').onclick = () => close('intro');
+$('noteClose').onclick = () => { close('noteOv'); if (found === N) toast('Alle briefjes gevonden. Volg het hartje!'); };
+$('bookBtn').onclick = () => { if (state === 'won') return; renderBook(); const prev = state; open('bookOv'); $('bookClose').onclick = () => { $('bookOv').hidden = true; state = prev === 'intro' ? 'intro' : 'play'; }; };
+$('winBook').onclick = () => { renderBook(); $('winOv').hidden = true; $('bookOv').hidden = false; $('bookClose').onclick = () => { $('bookOv').hidden = true; $('winOv').hidden = false; }; };
+$('againBtn').onclick = () => { $('hearts').innerHTML = ''; $('winOv').hidden = true; gen(); state = 'play'; };
+
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(50, now - last); last = now; clock += dt/1000;
+  if (state === 'play'){
+    if (P.t < 1){ P.t += dt/STEP; if (P.t >= 1){ P.t = 1; arrive(); } }
+    if (state === 'play') tryMove();
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+gen(); resize(); addEventListener('resize', resize);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
